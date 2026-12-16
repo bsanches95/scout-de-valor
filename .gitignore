@@ -1,0 +1,27 @@
+# Local data: never commit raw or processed data
+data/*
+!data/.gitkeep
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets and local settings
+.env
+*.pem
+*.p8
+
+# Power BI temporary files
+~$*.pbix
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

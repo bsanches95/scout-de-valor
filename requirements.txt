@@ -1,0 +1,11 @@
+# Phase 1: local pipeline
+duckdb
+pandas
+pyarrow
+requests
+pyyaml
+python-dotenv
+
+# Modelling (stages 4 and 5)
+scikit-learn
+numpy
