@@ -1,24 +1,39 @@
-# Project scope (activity 1.3). Values marked TODO are decided in that activity.
+# Project scope (activity 1.3)
 
 target_club: RCD Espanyol
 
+# Current season + the two previous ones in each league.
+# Brasileirão runs in the calendar year; LaLiga runs August to May.
 leagues:
   source:
     name: Brasileirão Série A
-    season: "2026"          # TODO: confirm which seasons to include
+    seasons: ["2024", "2025", "2026"]
   target:
     name: LaLiga
-    season: "2026-27"       # TODO: include 2025-26 for a fuller sample?
+    seasons: ["2024-25", "2025-26", "2026-27"]   # 2026-27 is still in progress
 
-min_minutes: 900            # TODO: confirm cut-off for per-90 metrics
+# Minimum minutes for a player-season to enter per-90 metrics and percentiles.
+# For a season still in progress, the cut-off is scaled by the share of
+# rounds already played (e.g. 900 x 16/38 after round 16).
+min_minutes: 900
+scale_min_minutes_for_current_season: true
 
+# Position groups: every player is mapped to one group, and percentiles,
+# similarity and metric selection are computed within each group.
 position_groups:
-  - goalkeeper
-  - centre_back
-  - full_back
-  - defensive_midfielder
-  - midfielder
-  - winger
-  - striker
+  goalkeeper:            # goleiro
+    source_positions: [GK]
+  centre_back:           # zagueiro
+    source_positions: [CB]
+  full_back:             # lateral (direito ou esquerdo, inclui ala)
+    source_positions: [RB, LB, RWB, LWB]
+  defensive_midfielder:  # volante
+    source_positions: [DM]
+  midfielder:            # meia central e meia ofensivo
+    source_positions: [CM, AM]
+  winger:                # ponta
+    source_positions: [RW, LW, RM, LM]
+  striker:               # centroavante
+    source_positions: [ST, CF]
 
 squad_cost_limit_eur: 61800000   # LaLiga, 2026-27, after the summer window
