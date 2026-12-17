@@ -10,12 +10,20 @@ leagues:
   source:
     name: Brasileirão Série A
     api_football_id: 71
+    transfermarkt:
+      league_code: BRA1
+      league_slug: campeonato-brasileiro-serie-a
+      saison_id_offset: -1   # Transfermarkt files a calendar-year season under the previous year (2024 -> 2023); checked on the first run
     seasons:
       development: [2022, 2023, 2024]
       current: [2025, 2026]
   target:
     name: LaLiga
     api_football_id: 140
+    transfermarkt:
+      league_code: ES1
+      league_slug: laliga
+      saison_id_offset: 0    # season 2024 = 2024-25 = saison_id 2024
     seasons:
       development: [2022, 2023, 2024]   # 2022-23, 2023-24, 2024-25
       current: [2025, 2026]             # 2025-26, 2026-27 (in progress)
