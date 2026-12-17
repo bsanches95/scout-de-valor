@@ -1,16 +1,24 @@
-# Project scope (activity 1.3)
+# Project scope (activity 1.3, updated in 1.4)
 
 target_club: RCD Espanyol
 
-# Current season + the two previous ones in each league.
-# Brasileirão runs in the calendar year; LaLiga runs August to May.
+# Seasons are collected in two steps (see docs/data_sources.md):
+#   development: free API-Football plan (2022 to 2024), used to build and backtest everything
+#   current:     one month of the Pro plan, collected once the pipeline is ready
+# API-Football names a season by the year it starts (LaLiga 2024 = 2024-25).
 leagues:
   source:
     name: Brasileirão Série A
-    seasons: ["2024", "2025", "2026"]
+    api_football_id: 71
+    seasons:
+      development: [2022, 2023, 2024]
+      current: [2025, 2026]
   target:
     name: LaLiga
-    seasons: ["2024-25", "2025-26", "2026-27"]   # 2026-27 is still in progress
+    api_football_id: 140
+    seasons:
+      development: [2022, 2023, 2024]   # 2022-23, 2023-24, 2024-25
+      current: [2025, 2026]             # 2025-26, 2026-27 (in progress)
 
 # Minimum minutes for a player-season to enter per-90 metrics and percentiles.
 # For a season still in progress, the cut-off is scaled by the share of
@@ -20,6 +28,8 @@ scale_min_minutes_for_current_season: true
 
 # Position groups: every player is mapped to one group, and percentiles,
 # similarity and metric selection are computed within each group.
+# API-Football gives only broad positions (Goalkeeper, Defender, Midfielder,
+# Attacker); the detailed split below is refined with Transfermarkt positions.
 position_groups:
   goalkeeper:            # goleiro
     source_positions: [GK]
