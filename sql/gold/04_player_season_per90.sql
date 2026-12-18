@@ -1,5 +1,5 @@
 -- One row per regular player, team and season: per-90 metrics, ratios and possession-adjusted defensive actions.
--- Regular = at least 900 minutes, scaled down for a season in progress (900 x matches played / 38).
+-- Regular = at least 900 minutes, scaled down only for a season in progress (900 x season_progress).
 -- Possession adjustment (StatsBomb's PAdj): action x 2 / (1 + EXP(-0.1 x (team possession - 50))).
 -- A team with more of the ball has fewer chances to defend, so its defenders' actions are scaled up.
 CREATE OR REPLACE TABLE gold.player_season_per90 AS
@@ -42,7 +42,7 @@ WITH base AS (
         t.possession_pct_est,
         -- Factor for defensive actions: 1 at 50% possession, above 1 when the team has the ball more.
         2.0 / (1.0 + EXP(-0.1 * (t.possession_pct_est - 50.0)))              AS padj_factor,
-        900.0 * LEAST(1.0, t.matches_equiv / 38.0)                            AS min_minutes
+        900.0 * t.season_progress                                             AS min_minutes
     FROM gold.player_season AS p
     JOIN gold.player_stint AS s
         ON s.player_id = p.player_id
