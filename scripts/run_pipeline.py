@@ -10,6 +10,11 @@ Steps:
      two sources (models/player_link.py).
   4. Gold: run every .sql file in sql/gold/, in file-name order.
   5. Print the row count of every table.
+  6. Quality tests: run every .sql file in sql/tests/. Each query returns the rows that
+     break a rule, so zero rows is a pass. A file's "-- severity:" line says whether a
+     failure is an error (the run fails) or a warning (reported, the run goes on).
+  7. Load audit: record the run, the row count of every table and every test result in
+     the audit schema, which keeps the history of all runs.
 
 The warehouse is the file data/warehouse.duckdb (git-ignored).
 
@@ -19,6 +24,7 @@ Run from the repository root with the virtual environment active:
 
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import duckdb
@@ -68,26 +74,96 @@ def run_layer(con: duckdb.DuckDBPyConnection, layer: str) -> bool:
     return True
 
 
-def print_counts(con: duckdb.DuckDBPyConnection) -> None:
+def table_counts(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str, int]]:
     tables = con.execute(
         "SELECT table_schema, table_name FROM information_schema.tables "
-        "WHERE table_schema IN ('silver', 'gold') ORDER BY 1, 2").fetchall()
-    for schema, table in tables:
-        rows = con.execute(f"SELECT COUNT(*) FROM {schema}.{table}").fetchone()[0]
-        print(f"  {schema}.{table}: {rows:,} rows")
+        "WHERE table_schema IN ('bronze', 'silver', 'gold') ORDER BY 1, 2").fetchall()
+    return [(schema, table, con.execute(f"SELECT COUNT(*) FROM {schema}.{table}").fetchone()[0])
+            for schema, table in tables]
+
+
+def print_counts(counts: list[tuple[str, str, int]]) -> None:
+    for schema, table, rows in counts:
+        if schema != "bronze":
+            print(f"  {schema}.{table}: {rows:,} rows")
+
+
+def read_header(sql_text: str, key: str, default: str) -> str:
+    """Value of a "-- key: value" line at the top of a SQL file."""
+    for line in sql_text.splitlines():
+        if not line.startswith("--"):
+            break
+        name, _, value = line[2:].partition(":")
+        if name.strip().lower() == key:
+            return value.strip()
+    return default
+
+
+def run_tests(con: duckdb.DuckDBPyConnection) -> list[dict]:
+    results = []
+    for test_file in sorted((SQL_DIR / "tests").glob("*.sql")):
+        sql_text = test_file.read_text(encoding="utf-8")
+        severity = read_header(sql_text, "severity", "error")
+        try:
+            failing = con.execute(sql_text).df()
+            failing_rows = len(failing)
+            status = "pass" if failing_rows == 0 else ("fail" if severity == "error" else "warn")
+        except duckdb.Error as exc:
+            failing, failing_rows, status = None, None, "broken"
+            print(f"  [BROKEN] {test_file.stem}: {exc}")
+        results.append({"test_name": test_file.stem, "severity": severity,
+                        "failing_rows": failing_rows, "status": status})
+        if status in ("fail", "warn"):
+            print(f"  [{status.upper()}]   {test_file.stem}: {failing_rows} row(s)")
+            print("         " + failing.head(5).to_string(index=False).replace("\n", "\n         "))
+        elif status == "pass":
+            print(f"  [PASS]   {test_file.stem}")
+    return results
+
+
+AUDIT_DDL = [
+    """CREATE TABLE IF NOT EXISTS audit.load_run (
+        run_id VARCHAR, started_at TIMESTAMP, finished_at TIMESTAMP, status VARCHAR,
+        tests_failed INTEGER, tests_warned INTEGER)""",
+    """CREATE TABLE IF NOT EXISTS audit.table_count (
+        run_id VARCHAR, table_schema VARCHAR, table_name VARCHAR, row_count BIGINT)""",
+    """CREATE TABLE IF NOT EXISTS audit.test_result (
+        run_id VARCHAR, test_name VARCHAR, severity VARCHAR, failing_rows INTEGER, status VARCHAR)""",
+]
+
+
+def write_audit(con, run_id, started_at, status, counts, results) -> None:
+    con.execute("CREATE SCHEMA IF NOT EXISTS audit")
+    for ddl in AUDIT_DDL:
+        con.execute(ddl)
+    failed = sum(r["status"] in ("fail", "broken") for r in results)
+    warned = sum(r["status"] == "warn" for r in results)
+    con.execute("INSERT INTO audit.load_run VALUES (?, ?, ?, ?, ?, ?)",
+                [run_id, started_at, datetime.now(), status, failed, warned])
+    if counts:
+        con.executemany("INSERT INTO audit.table_count VALUES (?, ?, ?, ?)",
+                        [[run_id, s, t, n] for s, t, n in counts])
+    if results:
+        con.executemany("INSERT INTO audit.test_result VALUES (?, ?, ?, ?, ?)",
+                        [[run_id, r["test_name"], r["severity"], r["failing_rows"], r["status"]]
+                         for r in results])
 
 
 def main() -> int:
+    started_at = datetime.now()
+    run_id = started_at.strftime("%Y%m%d_%H%M%S")
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(DB_FILE))
     for schema in ("bronze", "silver", "gold"):
         con.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
 
+    print(f"Run {run_id}\n")
     print("1. Bronze (loading files)")
     load_bronze(con)
 
     print("\n2. Silver (sql/silver/)")
     if not run_layer(con, "silver"):
+        write_audit(con, run_id, started_at, "failed_silver", [], [])
         print("\nStopped: fix the SQL file above and run again.")
         return 1
 
@@ -97,13 +173,29 @@ def main() -> int:
 
     print("\n4. Gold (sql/gold/)")
     if not run_layer(con, "gold"):
+        write_audit(con, run_id, started_at, "failed_gold", [], [])
         print("\nStopped: fix the SQL file above and run again.")
         return 1
 
     print("\n5. Tables")
-    print_counts(con)
+    counts = table_counts(con)
+    print_counts(counts)
+
+    print("\n6. Quality tests (sql/tests/)")
+    results = run_tests(con)
+    failed = [r for r in results if r["status"] in ("fail", "broken")]
+    warned = [r for r in results if r["status"] == "warn"]
+    status = "failed_tests" if failed else "success"
+
+    print("\n7. Load audit")
+    write_audit(con, run_id, started_at, status, counts, results)
     con.close()
+    passed = len(results) - len(failed) - len(warned)
+    print(f"  {passed} passed, {len(warned)} warning(s), {len(failed)} failed: recorded as run {run_id}")
     print(f"\nWarehouse: {DB_FILE.relative_to(ROOT).as_posix()}")
+    if failed:
+        print("Run finished with failed tests: see step 6.")
+        return 1
     return 0
 
 

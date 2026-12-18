@@ -5,6 +5,10 @@
 -- he only joined later (same minutes and numbers twice). For genuine mid-season moves it often splits minutes
 -- correctly but repeats season totals (passes, key passes...) under both clubs.
 --
+-- Rule 0, for a player with one club in the data: if Transfermarkt lists him at another club of the same league
+--   that season, and not at this one, the season was filed under a club he joined later. This matters while a
+--   league is only partly collected, when the club he really played for is not in the data yet.
+--
 -- Rules for a player with more than one club in the same league and season:
 --   1. A stint is valid if Transfermarkt lists the player in that club's squad for that season.
 --   2. If Transfermarkt confirms none of them, keep the stint with the most minutes.
@@ -12,7 +16,14 @@
 --   4. Between the valid stints of a genuine move, a count that is identical in every stint is a repeated season
 --      total: it is split by each stint's share of minutes, so the stints add back up to the season total.
 CREATE OR REPLACE TABLE gold.player_stint AS
-WITH stint_key AS (
+WITH tm_league_season AS (
+    -- How many clubs of the league list each player in each season (rule 0).
+    SELECT tm_player_id, league_code, season, COUNT(*) AS tm_clubs
+    FROM silver.tm_squad_player
+    GROUP BY tm_player_id, league_code, season
+),
+
+stint_key AS (
     SELECT
         s.player_id,
         s.team_id,
@@ -22,6 +33,9 @@ WITH stint_key AS (
         l.tm_player_id,
         tl.tm_club_id,
         CASE WHEN q.tm_player_id IS NOT NULL THEN 1 ELSE 0 END                AS tm_confirmed,
+        -- Rule 0 evidence: the club is linked, the player is not in its squad, but another club of the league lists him.
+        CASE WHEN tl.tm_club_id IS NOT NULL AND q.tm_player_id IS NULL AND COALESCE(ls.tm_clubs, 0) > 0
+             THEN 1 ELSE 0 END                                                AS tm_listed_elsewhere,
         COUNT(*) OVER (PARTITION BY s.player_id, s.league_code, s.season)                                                AS teams_in_season,
         ROW_NUMBER() OVER (PARTITION BY s.player_id, s.league_code, s.season ORDER BY s.minutes DESC, s.team_id)         AS minutes_rank
     FROM silver.player_season_stats AS s
@@ -34,6 +48,10 @@ WITH stint_key AS (
         ON q.tm_player_id = l.tm_player_id
        AND q.tm_club_id = tl.tm_club_id
        AND q.season = s.season
+    LEFT JOIN tm_league_season AS ls
+        ON ls.tm_player_id = l.tm_player_id
+       AND ls.league_code = s.league_code
+       AND ls.season = s.season
 ),
 
 first_rule AS (
@@ -50,6 +68,7 @@ first_rule AS (
         k.teams_in_season,
         k.minutes_rank,
         CASE
+            WHEN k.teams_in_season = 1 AND k.tm_listed_elsewhere = 1 THEN 'listed_at_other_club'
             WHEN k.teams_in_season = 1 THEN 'single_team'
             WHEN SUM(k.tm_confirmed) OVER (PARTITION BY k.player_id, k.league_code, k.season) = 0
                 THEN CASE WHEN k.minutes_rank = 1 THEN 'no_tm_evidence_most_minutes'

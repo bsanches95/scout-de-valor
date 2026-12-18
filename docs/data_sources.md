@@ -22,6 +22,7 @@ These apply to every extractor in `extract/`.
 | 2026-12-17 | API-Football adopted for player statistics. Free plan covers seasons 2022 to 2024 only, so development uses those and the current seasons are collected later with one month of the Pro plan. |
 | 2026-12-17 | Free plan caps the page parameter at 3, so collection switched from league-wide lists to team-by-team squads. |
 | 2026-12-18 | API-Football repeats data for players with two clubs in a season: sometimes the whole season under a club joined later, often season totals (passes, key passes) under both clubs of a genuine move. Cleaned in `gold.player_stint`: Transfermarkt squads decide which clubs are real, and repeated totals are split by minutes share. |
+| 2026-12-18 | API-Football `passes.accuracy` dropped from the percentiles: filled for about 7% of players, with values (median 46) that are neither a pass completion rate nor a count of accurate passes. Kept in the per-90 table only. |
 
 ## 1. API-Football: player season statistics
 

@@ -1,6 +1,8 @@
 -- One row per metric in gold.player_season_per90 that gets a percentile: its family, its direction and a label.
 -- higher_is_better = FALSE inverts the percentile, so 100 is always the best in the group (fewer fouls, fewer goals conceded).
 -- applies_to says who is ranked on it: goalkeeper, outfield (every other group) or all.
+-- passes_accuracy is left out: API-Football fills it for about 7% of players, with values that are neither a rate
+-- nor a count (docs/data_sources.md). It stays in gold.player_season_per90 but gets no percentile.
 -- Labels are in Portuguese for the report; metric names stay in English, as in the code.
 CREATE OR REPLACE TABLE silver.metric_catalog AS
 SELECT metric, metric_family, higher_is_better, label_pt, applies_to
@@ -15,7 +17,6 @@ FROM (VALUES
     ('dribbles_successful_per90',      'creation',    TRUE , 'Dribles certos por 90', 'outfield'),
     ('fouls_drawn_per90',              'creation',    TRUE , 'Faltas sofridas por 90', 'outfield'),
     ('passes_per90',                   'passing',     TRUE , 'Passes por 90', 'all'),
-    ('passes_accuracy',                'passing',     TRUE , 'Precisão de passe', 'all'),
     ('tackles_padj_per90',             'defending',   TRUE , 'Desarmes por 90 (ajustados pela posse)', 'outfield'),
     ('interceptions_padj_per90',       'defending',   TRUE , 'Interceptações por 90 (ajustadas pela posse)', 'outfield'),
     ('blocks_per90',                   'defending',   TRUE , 'Bloqueios por 90', 'outfield'),
