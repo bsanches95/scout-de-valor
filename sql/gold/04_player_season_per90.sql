@@ -44,7 +44,7 @@ WITH base AS (
         2.0 / (1.0 + EXP(-0.1 * (t.possession_pct_est - 50.0)))              AS padj_factor,
         900.0 * LEAST(1.0, t.matches_equiv / 38.0)                            AS min_minutes
     FROM gold.player_season AS p
-    JOIN silver.player_season_stats AS s
+    JOIN gold.player_stint AS s
         ON s.player_id = p.player_id
        AND s.team_id = p.team_id
        AND s.season = p.season

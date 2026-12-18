@@ -1,4 +1,4 @@
--- One row per API-Football player, team and season: both sources joined, with position group, market value,
+-- One row per valid player stint (player, team and season, see 01_player_stint.sql): both sources joined, with position group, market value,
 -- contract and age at the start of the season. The base every other gold table builds on.
 CREATE OR REPLACE TABLE gold.player_season AS
 WITH season_context AS (
@@ -14,12 +14,13 @@ WITH season_context AS (
         -- Brasileirão runs April to December; LaLiga August to May.
         CAST(CONCAT(CAST(s.season AS VARCHAR),
                     CASE s.league_code WHEN 'BRA1' THEN '-04-01' ELSE '-08-01' END) AS DATE) AS season_start
-    FROM silver.player_season_stats AS s
+    FROM gold.player_stint AS s
     LEFT JOIN silver.player_link AS l
         ON l.player_id = s.player_id
     LEFT JOIN silver.team_link AS tl
         ON tl.team_id = s.team_id
        AND tl.season = s.season
+    WHERE s.is_valid
 ),
 
 tm_season AS (

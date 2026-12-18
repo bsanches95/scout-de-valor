@@ -10,7 +10,8 @@ WITH team_totals AS (
         season,
         SUM(minutes) / 990.0               AS matches_equiv,
         SUM(passes_total)                  AS passes_total
-    FROM silver.player_season_stats
+    FROM gold.player_stint
+    WHERE is_valid
     GROUP BY team_id, league_code, season
 ),
 
