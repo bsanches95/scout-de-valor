@@ -14,21 +14,23 @@ So the bronze tables arrive in SQL already **flat** (one column per field, no ne
 
 ## Rules for silver and gold SQL
 
-1. **One model per file**, named after the table: `sql/silver/player_season.sql`.
+1. **One model per file**, named after the table: `sql/silver/tm_player.sql`. Gold files start with a number (`sql/gold/01_player_season.sql`) because gold tables build on each other and run in file-name order.
 2. **Every model starts with** `CREATE OR REPLACE TABLE schema.table AS` followed by a `SELECT`. Both engines support it.
 3. **Always qualify tables with their schema** (`bronze.`, `silver.`, `gold.`). Never use a database name in the SQL: the connection chooses the database.
-4. **Lower-case names, never quoted.** Snowflake turns unquoted names into upper case and treats quoted names as case-sensitive; unquoted lower case behaves the same in both engines. Use `snake_case`.
+4. **Lower-case names, never quoted, and never a reserved word** (`window`, `order`, `group`, `value`...): rename the column at the source instead.
+    Snowflake turns unquoted names into upper case and treats quoted names as case-sensitive; unquoted lower case behaves the same in both engines. Use `snake_case`.
 5. **No `SELECT *` in silver and gold.** List the columns, so a change in a source does not silently change a table.
 6. **Division always protected:** `goals / NULLIF(minutes, 0)`. Never `DIV0` (Snowflake only) or `//` (DuckDB integer division).
 7. **Decimals as `DOUBLE`.** `CAST(x AS DOUBLE)` works in both (in Snowflake it is the same as `FLOAT`).
 8. **Dates by subtraction:** `date_a - date_b` gives a number of days in both engines. Age in years: `(season_start - birth_date) / 365.25`. Avoid `DATEDIFF` and `date_diff`, which take their arguments differently.
-9. **Conversions that may fail use `TRY_CAST`.** It exists in both and returns `NULL` instead of an error.
+9. **Conversions that may fail use `TRY_CAST` on text:** `TRY_CAST(CAST(x AS VARCHAR) AS DOUBLE)`. It exists in both and returns `NULL` instead of an error, but Snowflake only accepts text as its input.
 10. **Keys with `MD5`** when a table needs a surrogate key: `MD5(CONCAT(player_id, '|', season))`. Never auto-increment columns or sequences.
 11. **Window functions are fine** (`PERCENT_RANK`, `ROW_NUMBER`, `AVG() OVER`), and so is `QUALIFY`. Both engines support them.
-12. **Aggregates from this list only:** `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `MEDIAN`, `STDDEV_SAMP`, `PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`.
-13. **Text functions from this list only:** `LOWER`, `UPPER`, `TRIM`, `REPLACE`, `CONCAT`, `SPLIT_PART`, `LENGTH`, `LEFT`, `COALESCE`. Anything fancier (accents, regex) is done in Python before bronze.
-14. **No engine extras:** no DuckDB list/struct functions, no Snowflake `VARIANT`, `FLATTEN` or `:` JSON paths.
-15. **Comments with `--`**, and every file starts with a one-line comment saying what the table holds and its grain, for example `-- One row per player and season.`
+12. **Numbers:** `ROUND`, `ABS`, `EXP`, `LN`, `SQRT`, `POWER`, `LEAST`, `GREATEST`, `FLOOR`, `CEIL` work the same in both.
+13. **Aggregates from this list only:** `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `MEDIAN`, `STDDEV_SAMP`, `PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`.
+14. **Text functions from this list only:** `LOWER`, `UPPER`, `TRIM`, `REPLACE`, `CONCAT`, `SPLIT_PART`, `LENGTH`, `LEFT`, `COALESCE`. Anything fancier (accents, regex) is done in Python before bronze.
+15. **No engine extras:** no DuckDB list/struct functions, no Snowflake `VARIANT`, `FLATTEN` or `:` JSON paths.
+16. **Comments with `--`**, and every file starts with a one-line comment saying what the table holds and its grain, for example `-- One row per player and season.`
 
 ## Template for a model
 
