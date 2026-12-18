@@ -46,7 +46,7 @@ def main() -> int:
              [["tm_club_id", "club_name"]].drop_duplicates().sort_values("club_name"))
     limits = clubs.assign(
         season=f"{current_season}-{str(current_season + 1)[-2:]}",
-        window="after summer window",
+        limit_window="after summer window",
         limit_eur="",
         date_checked="",
         source_url=LIMITS_URL,
