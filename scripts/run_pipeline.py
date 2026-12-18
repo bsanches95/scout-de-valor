@@ -4,9 +4,12 @@ Steps:
   1. Bronze: load the Parquet and CSV files into DuckDB tables. This is the only
      engine-specific part (DuckDB reads files directly; Snowflake will use a stage
      and COPY INTO in phase 2), so it lives here in Python and not in sql/.
-  2. Silver and gold: run every .sql file in sql/silver/ and then sql/gold/, in
-     file-name order. These files follow docs/sql_compatibility.md.
-  3. Print the row count of every table.
+  2. Silver: run every .sql file in sql/silver/, in file-name order
+     (docs/sql_compatibility.md).
+  3. Python steps that SQL cannot do portably, such as linking the players of the
+     two sources (models/player_link.py).
+  4. Gold: run every .sql file in sql/gold/, in file-name order.
+  5. Print the row count of every table.
 
 The warehouse is the file data/warehouse.duckdb (git-ignored).
 
@@ -21,6 +24,9 @@ from pathlib import Path
 import duckdb
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # so "models" and "extract" import when run as a script
+
+from models import player_link  # noqa: E402
 DB_FILE = ROOT / "data" / "warehouse.duckdb"
 SQL_DIR = ROOT / "sql"
 
@@ -79,12 +85,22 @@ def main() -> int:
 
     print("1. Bronze (loading files)")
     load_bronze(con)
-    for layer in ("silver", "gold"):
-        print(f"\n2. {layer.capitalize()} (sql/{layer}/)")
-        if not run_layer(con, layer):
-            print("\nStopped: fix the SQL file above and run again.")
-            return 1
-    print("\n3. Tables")
+
+    print("\n2. Silver (sql/silver/)")
+    if not run_layer(con, "silver"):
+        print("\nStopped: fix the SQL file above and run again.")
+        return 1
+
+    print("\n3. Python steps")
+    print("  models/player_link.py: linking API-Football and Transfermarkt players")
+    player_link.run(con)
+
+    print("\n4. Gold (sql/gold/)")
+    if not run_layer(con, "gold"):
+        print("\nStopped: fix the SQL file above and run again.")
+        return 1
+
+    print("\n5. Tables")
     print_counts(con)
     con.close()
     print(f"\nWarehouse: {DB_FILE.relative_to(ROOT).as_posix()}")
