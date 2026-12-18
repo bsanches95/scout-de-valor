@@ -138,7 +138,30 @@ def main() -> int:
     print("\nRows per league and season:")
     print(df.groupby(["league_id", "season"]).size().to_string())
     print(f"\nSaved to {OUT_FILE.relative_to(ROOT).as_posix()}")
+    coverage_check(df)
     return 0
+
+
+def coverage_check(df: pd.DataFrame, rounds: int = 38) -> None:
+    """Compare the league minutes collected per team with a full season (11 x 90 x 38).
+
+    The free plan returns at most 60 players per squad. If a team's total is well
+    below a full season, relevant players are missing, not just youth players.
+    Seasons still in progress naturally show lower numbers.
+    """
+    expected = 11 * 90 * rounds
+    team = (df.groupby(["league_id", "season", "team_id", "team_name"])["minutes"].sum()
+              .reset_index(name="minutes_collected"))
+    team["coverage"] = team["minutes_collected"] / expected
+    print(f"\nCoverage check (a full season is about {expected:,} player-minutes per team):")
+    summary = team.groupby(["league_id", "season"])["coverage"].agg(["min", "median"]).round(2)
+    print(summary.to_string())
+    low = team[team["coverage"] < 0.95].sort_values("coverage")
+    if low.empty:
+        print("All teams at 95% or more: no relevant players missing.")
+    else:
+        print(f"\n{len(low)} team(s) below 95% (fine only for a season in progress):")
+        print(low.round(2).to_string(index=False))
 
 
 if __name__ == "__main__":
