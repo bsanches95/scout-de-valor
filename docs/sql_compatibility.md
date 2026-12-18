@@ -14,7 +14,7 @@ So the bronze tables arrive in SQL already **flat** (one column per field, no ne
 
 ## Rules for silver and gold SQL
 
-1. **One model per file**, named after the table: `sql/silver/player_season.sql`.
+1. **One model per file**, named after the table: `sql/silver/tm_player.sql`. Gold files start with a number (`sql/gold/01_player_season.sql`) because gold tables build on each other and run in file-name order.
 2. **Every model starts with** `CREATE OR REPLACE TABLE schema.table AS` followed by a `SELECT`. Both engines support it.
 3. **Always qualify tables with their schema** (`bronze.`, `silver.`, `gold.`). Never use a database name in the SQL: the connection chooses the database.
 4. **Lower-case names, never quoted, and never a reserved word** (`window`, `order`, `group`, `value`...): rename the column at the source instead.
