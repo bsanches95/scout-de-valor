@@ -20,6 +20,7 @@ These apply to every extractor in `extract/`.
 | --- | --- |
 | 2026-12-16 | Sofascore dropped: its API answered HTTP 403 to the first request. Not worked around (rule 5). |
 | 2026-12-17 | API-Football adopted for player statistics. Free plan covers seasons 2022 to 2024 only, so development uses those and the current seasons are collected later with one month of the Pro plan. |
+| 2026-12-17 | Free plan caps the page parameter at 3, so collection switched from league-wide lists to team-by-team squads. |
 
 ## 1. API-Football: player season statistics
 
@@ -46,7 +47,9 @@ Seasons are named by the year they start: LaLiga 2024 is 2024-25.
 | Free | 100 | 10 | 2022 to 2024 |
 | Pro (one month, ~USD 19) | 7,500 | 300 | All |
 
-**Volume estimate:** about 30 pages per league-season, so 6 development league-seasons ≈ 180 requests, collected over 2 days on the free plan. The 4 current league-seasons ≈ 120 requests, a few minutes on the Pro plan.
+**Collection by team.** The free plan only returns the first 3 pages (60 players) of any list, so a whole league cannot be read in one go. The extractor first lists the teams of each league-season (`/teams`) and then reads each squad (`/players?team={team_id}&season={year}`), which fits in 1 to 3 pages. Squads with more than 60 players in a season are flagged in the output; the missing players are mostly youth players with few minutes.
+
+**Volume estimate:** per league-season, 1 request for the teams plus 20 teams × 2 to 3 pages ≈ 55 requests. The 6 development league-seasons ≈ 330 requests, about 4 days on the free plan. The 4 current league-seasons are collected in minutes on the Pro plan.
 
 **Limits to keep in mind:** statistics are season totals, not per match; there is no expected goals (xG); positions are broad (Goalkeeper, Defender, Midfielder, Attacker) and are refined with Transfermarkt.
 

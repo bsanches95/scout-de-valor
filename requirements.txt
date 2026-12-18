@@ -5,6 +5,7 @@ pyarrow
 requests
 pyyaml
 python-dotenv
+beautifulsoup4
 
 # Modelling (stages 4 and 5)
 scikit-learn
