@@ -26,10 +26,11 @@ So the bronze tables arrive in SQL already **flat** (one column per field, no ne
 9. **Conversions that may fail use `TRY_CAST` on text:** `TRY_CAST(CAST(x AS VARCHAR) AS DOUBLE)`. It exists in both and returns `NULL` instead of an error, but Snowflake only accepts text as its input.
 10. **Keys with `MD5`** when a table needs a surrogate key: `MD5(CONCAT(player_id, '|', season))`. Never auto-increment columns or sequences.
 11. **Window functions are fine** (`PERCENT_RANK`, `ROW_NUMBER`, `AVG() OVER`), and so is `QUALIFY`. Both engines support them.
-12. **Aggregates from this list only:** `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `MEDIAN`, `STDDEV_SAMP`, `PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`.
-13. **Text functions from this list only:** `LOWER`, `UPPER`, `TRIM`, `REPLACE`, `CONCAT`, `SPLIT_PART`, `LENGTH`, `LEFT`, `COALESCE`. Anything fancier (accents, regex) is done in Python before bronze.
-14. **No engine extras:** no DuckDB list/struct functions, no Snowflake `VARIANT`, `FLATTEN` or `:` JSON paths.
-15. **Comments with `--`**, and every file starts with a one-line comment saying what the table holds and its grain, for example `-- One row per player and season.`
+12. **Numbers:** `ROUND`, `ABS`, `EXP`, `LN`, `SQRT`, `POWER`, `LEAST`, `GREATEST`, `FLOOR`, `CEIL` work the same in both.
+13. **Aggregates from this list only:** `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `MEDIAN`, `STDDEV_SAMP`, `PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`.
+14. **Text functions from this list only:** `LOWER`, `UPPER`, `TRIM`, `REPLACE`, `CONCAT`, `SPLIT_PART`, `LENGTH`, `LEFT`, `COALESCE`. Anything fancier (accents, regex) is done in Python before bronze.
+15. **No engine extras:** no DuckDB list/struct functions, no Snowflake `VARIANT`, `FLATTEN` or `:` JSON paths.
+16. **Comments with `--`**, and every file starts with a one-line comment saying what the table holds and its grain, for example `-- One row per player and season.`
 
 ## Template for a model
 
